@@ -57,8 +57,9 @@ def main():
     raw = load_dataset(PROMPTS, split=f"train[:{N_PROMPTS}]")
 
     def prep(row):
-        ids = tok.apply_chat_template(row["chosen"][:-1], add_generation_prompt=True)
-        return {"input_ids": ids}
+        # transformers 5.x returns a BatchEncoding; pull the token-id list out
+        enc = tok.apply_chat_template(row["chosen"][:-1], add_generation_prompt=True, return_dict=True)
+        return {"input_ids": enc["input_ids"]}
 
     ds = raw.map(prep, remove_columns=raw.column_names)
     ds = ds.filter(lambda r: 4 < len(r["input_ids"]) <= 512)
