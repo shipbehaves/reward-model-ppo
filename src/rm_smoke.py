@@ -6,8 +6,8 @@
 rm_smoke.py - walking skeleton: train a tiny reward model on toy preference pairs.
 
 Proves the RewardTrainer loop (Bradley-Terry: chosen should outscore rejected) runs end to end on a
-0.5B model before any real reward-model run. The reward model is the shared first half of P3
-(reward model + online RL); the RL step (PPO via trl.experimental, or RLOO) comes after.
+0.5B model before any real reward-model run. The reward model is the shared first half of the
+classic RLHF loop; the RL step (PPO via trl.experimental, or RLOO) comes after.
 
 Run:  uv run src/rm_smoke.py
 """
