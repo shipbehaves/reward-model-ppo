@@ -22,6 +22,9 @@ Run (GPU):  hf jobs uv run src/ppo.py --flavor a100-large --secrets HF_TOKEN \
 Smoke: tiny POLICY/REWARD + small TOTAL_EPISODES/RESPONSE_LENGTH, see __main__.
 """
 import os
+
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")  # cut fragmentation OOM
+
 import torch
 from datasets import load_dataset
 from peft import LoraConfig
@@ -35,7 +38,8 @@ N_PROMPTS = int(os.environ.get("N_PROMPTS", "2000"))
 OUTPUT_REPO = os.environ.get("OUTPUT_REPO", "")
 TOTAL_EPISODES = int(os.environ.get("TOTAL_EPISODES", "3000"))
 RESPONSE_LENGTH = int(os.environ.get("RESPONSE_LENGTH", "128"))
-BATCH = int(os.environ.get("BATCH", "16"))
+BATCH = int(os.environ.get("BATCH", "8"))
+ROLLOUT_BATCH = int(os.environ.get("ROLLOUT_BATCH", "8"))
 SEED = int(os.environ.get("SEED", "42"))
 os.environ.setdefault("HF_HUB_ENABLE_HF_TRANSFER", "1")
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
@@ -62,7 +66,7 @@ def main():
         return {"input_ids": enc["input_ids"]}
 
     ds = raw.map(prep, remove_columns=raw.column_names)
-    ds = ds.filter(lambda r: 4 < len(r["input_ids"]) <= 512)
+    ds = ds.filter(lambda r: 4 < len(r["input_ids"]) <= 256)
     print(f"policy={POLICY} rm={RM} prompts={len(ds)} device={DEVICE}")
 
     lora = LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05, bias="none",
@@ -71,6 +75,7 @@ def main():
         output_dir="out/ppo", learning_rate=3e-6,
         per_device_train_batch_size=BATCH, gradient_accumulation_steps=1, num_mini_batches=1,
         total_episodes=TOTAL_EPISODES, num_ppo_epochs=4, kl_coef=0.05,
+        local_rollout_forward_batch_size=ROLLOUT_BATCH,
         response_length=RESPONSE_LENGTH, temperature=0.7,
         bf16=(DEVICE == "cuda"), gradient_checkpointing=(DEVICE == "cuda"),
         logging_steps=1, save_strategy="no", report_to="none", seed=SEED,
